@@ -90,3 +90,19 @@ def test_readings_endpoint(client, db):
 def test_metrics_endpoint(client):
     r = client.get("/metrics/")
     assert r.status_code == 200 and "coldchain_alerts_total" in r.text
+
+
+def test_create_product_then_batch(client):
+    body = {"name": "Butter", "category": "Dairy", "storage_type": "fridge"}
+    r = client.post("/products", json=body)
+    assert r.status_code == 201 and r.json()["name"] == "Butter"
+    assert client.post("/products", json={**body, "name": "butter"}).status_code == 409
+    bad = client.post("/products", json={**body, "name": "Cheese", "storage_type": "oven"})
+    assert bad.status_code == 422
+    assert "Butter" in [p["name"] for p in client.get("/products").json()]
+    today = date.today()
+    r = client.post("/batches", json={"lot_code": "BTR-001", "product": "Butter", "quantity": 10,
+                                      "production_date": today.isoformat(),
+                                      "expiry_date": (today + timedelta(days=20)).isoformat(),
+                                      "equipment": "fridge-1"})
+    assert r.status_code == 201 and r.json()["status"] == "ok"

@@ -120,6 +120,23 @@ def list_products(db: Session = Depends(get_db)):
             for p in db.scalars(select(Product).order_by(Product.name))]
 
 
+class ProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    category: str = Field(min_length=1, max_length=50)
+    storage_type: str = Field(pattern="^(fridge|freezer)$")
+
+
+@app.post("/products", status_code=201)
+def create_product(body: ProductIn, db: Session = Depends(get_db)):
+    name = body.name.strip()
+    if db.scalar(select(Product).where(func.lower(Product.name) == name.lower())):
+        raise HTTPException(409, f"product {name} already exists")
+    p = Product(name=name, category=body.category.strip(), storage_type=body.storage_type)
+    db.add(p)
+    db.commit()
+    return {"id": p.id, "name": p.name, "category": p.category, "storage_type": p.storage_type}
+
+
 @app.get("/batches")
 def list_batches(status: str | None = Query(None, pattern="^(ok|soon|expired)$"), db: Session = Depends(get_db)):
     today = date.today()
