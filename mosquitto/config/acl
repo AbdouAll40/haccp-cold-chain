@@ -1,0 +1,11 @@
+# Access control list of the broker (read by Mosquitto, see mosquitto.conf).
+# Principle of least privilege: each account gets only the topics it needs.
+
+# Backend API: reads every cold-chain message and the broker statistics (health check).
+user coldchain-api
+topic read coldchain/#
+topic read $SYS/#
+
+# Sensors and trucks: publish their readings and their online/offline status, nothing else.
+user coldchain-sensor
+topic write coldchain/#

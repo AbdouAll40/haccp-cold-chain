@@ -11,6 +11,9 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./coldchain.db")
 MQTT_ENABLED = _bool("MQTT_ENABLED", "true")
 MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+# Broker account of the API (read-only on coldchain/#, see mosquitto/config/acl).
+MQTT_USERNAME = os.getenv("MQTT_USERNAME", "")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
 
 INFLUXDB_URL = os.getenv("INFLUXDB_URL", "")
 INFLUXDB_ORG = os.getenv("INFLUXDB_ORG", "haccp")

@@ -78,15 +78,26 @@ connection, the broker publishes its last will: `{ "status": "offline" }`.
 
 ## Testing by hand
 
-See every message:
+The broker refuses anonymous clients, so every command logs in. The helper scripts do it for you:
 
 ```bash
-docker compose exec mosquitto mosquitto_sub -t 'coldchain/#' -v
+./scripts/mqtt-watch.sh                  # see every message (API account, read-only)
+./scripts/demo-alert.sh fridge-1 9.5     # send one out-of-range reading (sensor account, write-only)
 ```
 
-Send a fake out-of-range reading to test an alert:
+On Windows use `.\scripts\mqtt-watch.ps1` and `.\scripts\demo-alert.ps1 -Zone fridge-1 -Temperature 9.5`.
+By hand, inside the broker container:
 
 ```bash
-docker compose exec mosquitto mosquitto_pub -t coldchain/sensors/fridge-1/temperature \
-  -m '{"sensor_id":"sensor-fridge-1","zone_id":"fridge-1","zone_type":"fridge","temperature_c":9.5,"ts":"2026-11-03T08:15:00Z"}'
+docker compose exec mosquitto sh -c 'mosquitto_sub -u coldchain-api -P $MQTT_API_PASSWORD -t "coldchain/#" -v'
 ```
+
+## Accounts and ACL
+
+| Account | Used by | Allowed | Password (`.env`) |
+|---|---|---|---|
+| `coldchain-api` | API, broker health check | read `coldchain/#`, read `$SYS/#` | `MQTT_API_PASSWORD` |
+| `coldchain-sensor` | fridge, freezer, cold room and truck simulators | write `coldchain/#` | `MQTT_SENSOR_PASSWORD` |
+
+`allow_anonymous false` is set in `mosquitto/config/mosquitto.conf`. `mosquitto/entrypoint.sh` builds the password file
+from `.env` at every start (with `mosquitto_passwd`), so changing a password only needs `docker compose up -d`.

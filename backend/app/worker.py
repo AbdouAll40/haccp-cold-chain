@@ -36,9 +36,14 @@ def start_mqtt():
     import paho.mqtt.client as mqtt
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="coldchain-api")
+    if config.MQTT_USERNAME:
+        client.username_pw_set(config.MQTT_USERNAME, config.MQTT_PASSWORD)
 
     def on_connect(c, userdata, flags, reason_code, properties):
         state["mqtt_connected"] = not reason_code.is_failure
+        if reason_code.is_failure:
+            log.error("MQTT connection refused by %s:%s: %s", config.MQTT_HOST, config.MQTT_PORT, reason_code)
+            return
         c.subscribe("coldchain/#", qos=1)
         log.info("MQTT connected to %s:%s, subscribed to coldchain/#", config.MQTT_HOST, config.MQTT_PORT)
 
