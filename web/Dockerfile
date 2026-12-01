@@ -9,7 +9,7 @@ COPY tests ./tests
 RUN npm test
 
 # Stage 2: static files served by nginx, nothing loaded from a CDN at runtime
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY index.html app.js lib.js style.css favicon.svg /usr/share/nginx/html/
 COPY --from=deps /build/node_modules/chart.js/dist/chart.umd.js /usr/share/nginx/html/vendor/chart.umd.js
