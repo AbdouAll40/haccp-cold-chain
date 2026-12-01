@@ -9,6 +9,9 @@ import paho.mqtt.client as mqtt
 
 MQTT_HOST = os.getenv("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
+# Broker account of the sensors (write-only on coldchain/#, see mosquitto/config/acl).
+MQTT_USERNAME = os.getenv("MQTT_USERNAME", "")
+MQTT_PASSWORD = os.getenv("MQTT_PASSWORD", "")
 INTERVAL = float(os.getenv("SENSOR_INTERVAL", "5"))
 # Chance per reading that an incident starts (door left open, power cut).
 ANOMALY_RATE = float(os.getenv("ANOMALY_RATE", "0.006"))
@@ -29,8 +32,13 @@ def connect(client_id: str, status_topic: str) -> mqtt.Client:
     publishes 'offline' (last will) if the simulator dies."""
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
     client.will_set(status_topic, json.dumps({"status": "offline"}), qos=1, retain=True)
+    if MQTT_USERNAME:
+        client.username_pw_set(MQTT_USERNAME, MQTT_PASSWORD)
 
     def on_connect(c, userdata, flags, reason_code, properties):
+        if reason_code.is_failure:
+            print(f"[{client_id}] connection refused by {MQTT_HOST}:{MQTT_PORT} ({reason_code})", flush=True)
+            return
         print(f"[{client_id}] connected to {MQTT_HOST}:{MQTT_PORT} ({reason_code})")
         c.publish(status_topic, json.dumps({"status": "online", "ts": now_iso()}), qos=1, retain=True)
 

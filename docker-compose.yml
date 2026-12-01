@@ -11,19 +11,31 @@ x-simulator: &simulator
     mosquitto:
       condition: service_healthy
 
+# Broker account shared by the simulated sensors (publish only, see mosquitto/config/acl)
+x-sensor-env: &sensor-env
+  MQTT_HOST: mosquitto
+  MQTT_USERNAME: coldchain-sensor
+  MQTT_PASSWORD: ${MQTT_SENSOR_PASSWORD:?set MQTT_SENSOR_PASSWORD in .env}
+  SENSOR_INTERVAL: ${SENSOR_INTERVAL:-5}
+
 services:
 
   # ---------- Messaging ----------
   mosquitto:
     image: eclipse-mosquitto:2.0
     restart: unless-stopped
+    entrypoint: ["sh", "/mosquitto/entrypoint.sh"]
     ports:
       - "1883:1883"
+    environment:
+      MQTT_API_PASSWORD: ${MQTT_API_PASSWORD:?set MQTT_API_PASSWORD in .env}
+      MQTT_SENSOR_PASSWORD: ${MQTT_SENSOR_PASSWORD:?set MQTT_SENSOR_PASSWORD in .env}
     volumes:
       - ./mosquitto/config:/mosquitto/config:ro
+      - ./mosquitto/entrypoint.sh:/mosquitto/entrypoint.sh:ro
       - mosquitto-data:/mosquitto/data
     healthcheck:
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -u coldchain-api -P \"$$MQTT_API_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 3 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,37 +45,33 @@ services:
     <<: *simulator
     command: ["python", "sensor.py"]
     environment:
-      MQTT_HOST: mosquitto
+      <<: *sensor-env
       ZONE_ID: fridge-1
       ZONE_TYPE: fridge
-      SENSOR_INTERVAL: ${SENSOR_INTERVAL:-5}
 
   freezer-1:
     <<: *simulator
     command: ["python", "sensor.py"]
     environment:
-      MQTT_HOST: mosquitto
+      <<: *sensor-env
       ZONE_ID: freezer-1
       ZONE_TYPE: freezer
-      SENSOR_INTERVAL: ${SENSOR_INTERVAL:-5}
 
   coldroom-1:
     <<: *simulator
     command: ["python", "sensor.py"]
     environment:
-      MQTT_HOST: mosquitto
+      <<: *sensor-env
       ZONE_ID: coldroom-1
       ZONE_TYPE: fridge
-      SENSOR_INTERVAL: ${SENSOR_INTERVAL:-5}
 
   truck-1:
     <<: *simulator
     command: ["python", "truck.py"]
     environment:
-      MQTT_HOST: mosquitto
+      <<: *sensor-env
       TRUCK_ID: truck-1
       DELIVERY_ID: DLV-0001
-      SENSOR_INTERVAL: ${SENSOR_INTERVAL:-5}
 
   # ---------- Backend API: MQTT ingestion, HACCP rules, REST ----------
   api:
@@ -76,6 +84,8 @@ services:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       MQTT_HOST: mosquitto
       MQTT_PORT: 1883
+      MQTT_USERNAME: coldchain-api
+      MQTT_PASSWORD: ${MQTT_API_PASSWORD:?set MQTT_API_PASSWORD in .env}
       INFLUXDB_URL: http://influxdb:8086
       INFLUXDB_ORG: ${INFLUXDB_ORG}
       INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
@@ -149,6 +159,8 @@ services:
       - "3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      # Open the HACCP dashboard right after login instead of the empty Grafana home page
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/haccp-coldchain.json
       INFLUXDB_ORG: ${INFLUXDB_ORG}
       INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
       INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
