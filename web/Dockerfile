@@ -1,5 +1,5 @@
 # Stage 1: install the front-end libraries from npm (versions pinned in package-lock.json)
-FROM node:20-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
